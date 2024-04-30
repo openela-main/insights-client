@@ -5,7 +5,7 @@
 Name:                   insights-client
 Summary:                Uploads Insights information to Red Hat on a periodic basis
 Version:                3.2.2
-Release:                1%{?dist}
+Release:                2%{?dist}
 Source0:                https://github.com/RedHatInsights/insights-client/releases/download/v%{version}/insights-client-%{version}.tar.xz
 Epoch:                  0
 License:                GPLv2+
@@ -28,6 +28,8 @@ Requires: python3-six
 Requires: python3dist(setuptools)
 Requires: coreutils
 Requires: ((selinux-policy >= 38.1.21-1) if selinux-policy)
+
+Requires: subscription-manager
 
 BuildRequires: wget
 BuildRequires: binutils
@@ -135,6 +137,9 @@ rm -rf %{buildroot}
 
 
 %changelog
+* Fri Feb 02 2024 Pino Toscano <ptoscano@redhat.com> - 0:3.2.2-2
+- Require subscription-manager, so CERT auth works by default (RHEL-18971)
+
 * Thu Sep 14 2023 Alba Hita Catala <ahitacat@redhat.com> - 0:3.2.2-1
 - Update version to 3.2.2
 - New egg RPM version 3.2.15 (RHEL-3307)
