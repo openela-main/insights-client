@@ -1,12 +1,10 @@
 %define _binaries_in_noarch_packages_terminate_build 0
 
-%global __python %{_libexecdir}/platform-python
-
 Name:                   insights-client
 Summary:                Uploads Insights information to Red Hat on a periodic basis
-Version:                3.2.2
-Release:                2%{?dist}
-Source0:                https://github.com/RedHatInsights/insights-client/releases/download/v%{version}/insights-client-%{version}.tar.xz
+Version:                3.2.8
+Release:                1%{?dist}
+Source0:                https://github.com/RedHatInsights/insights-client/archive/refs/tags/v%{version}.tar.gz
 Epoch:                  0
 License:                GPLv2+
 URL:                    https://console.redhat.com/insights
@@ -45,12 +43,24 @@ Requires(post): policycoreutils-python-utils
 %description
 Sends insightful information to Red Hat for automated analysis
 
+%package ros
+Requires: pcp-zeroconf
+Requires: insights-client
+
+Summary: The subpackage for Insights resource optimization service
+
+%description ros
+
+The ros subpackage add ros_collect configuration parameter to insights-client.conf file,
+the parameter is set to True by default. The system starts sending PCP archives to
+Resource Optimization service upon modifying ros_collect parameter to True.
+
 %prep
 %autosetup -p1
 
 
 %build
-%{meson} -Dpython=%{__python}
+%{meson} -Dpython=%{__python3} -Dredhat_access_insights=true
 %{meson_build}
 
 
@@ -83,6 +93,18 @@ if [ $1 -eq 2 ]; then
     fi
 fi
 
+%post ros
+rm -f /var/lib/pcp/config/pmlogger/config.ros
+sed -i "/PCP_LOG_DIR\/pmlogger\/ros/d" /etc/pcp/pmlogger/control.d/local
+
+if ! grep -q "^ros_collect" %{_sysconfdir}/insights-client/insights-client.conf; then
+cat <<EOF >> %{_sysconfdir}/insights-client/insights-client.conf
+### Begin insights-client-ros ###
+ros_collect=True
+### End insights-client-ros ###
+EOF
+fi
+
 %preun
 %systemd_preun %{name}.timer
 %systemd_preun %{name}.service
@@ -105,6 +127,8 @@ if [ $1 -eq 0 ]; then
     rm -f %{_sysconfdir}/logrotate.d/insights-client
 fi
 
+%postun ros
+sed -i '/### Begin insights-client-ros ###/,/### End insights-client-ros ###/d;/ros_collect=True/d' %{_sysconfdir}/insights-client/insights-client.conf
 
 %clean
 rm -rf %{buildroot}
@@ -136,7 +160,24 @@ rm -rf %{buildroot}
 %{_mandir}/man5/*.5.gz
 
 
+%files ros
+
+
 %changelog
+* Mon Aug 19 2024 Matyas Horky <mhorky@redhat.com> - 0:3.2.8-1
+- Update version to 3.2.8
+- Update Core to 3.4.9
+
+* Mon Jul 22 2024 Matyas Horky <mhorky@redhat.com> - 0:3.2.7-1
+- Update version to 3.2.7
+
+* Mon Jul 22 2024 Matyas Horky <mhorky@redhat.com> - 0:3.2.6-1
+- Update version to 3.2.6
+- Update Core to 3.4.5
+
+* Thu Feb 08 2024 Amit Upadhye <aupadhye@redhat.com> - 0:3.2.2-3
+- Add ros subpackage for Insights resource optimization service (RHEL-24842)
+
 * Fri Feb 02 2024 Pino Toscano <ptoscano@redhat.com> - 0:3.2.2-2
 - Require subscription-manager, so CERT auth works by default (RHEL-18971)
 
