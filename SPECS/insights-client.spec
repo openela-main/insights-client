@@ -1,9 +1,8 @@
 %define _binaries_in_noarch_packages_terminate_build 0
 
-
 Name:                   insights-client
 Summary:                Uploads Insights information to Red Hat on a periodic basis
-Version:                3.10.1
+Version:                3.10.3
 Release:                1%{?dist}
 Source0:                https://github.com/RedHatInsights/insights-client/archive/refs/tags/v%{version}.tar.gz
 Epoch:                  0
@@ -24,10 +23,11 @@ Requires: python3-requests >= 2.6
 Requires: python3-PyYAML
 Requires: python3-magic
 Requires: python3-six
-Requires: python3dist(setuptools)
 Requires: coreutils
-Requires: ((selinux-policy >= 38.1.21-1) if selinux-policy)
+Requires: ((selinux-policy >= 42.1.8-1) if selinux-policy)
+Requires: (python3-libselinux if selinux-policy)
 
+Requires: insights-core >= 3.6.7
 Requires: subscription-manager
 
 BuildRequires: wget
@@ -51,7 +51,6 @@ Requires: insights-client
 Summary: The subpackage for Insights resource optimization service
 
 %description ros
-
 The ros subpackage add ros_collect configuration parameter to insights-client.conf file,
 the parameter is set to True by default. The system starts sending PCP archives to
 Resource Optimization service upon modifying ros_collect parameter to True.
@@ -61,7 +60,7 @@ Resource Optimization service upon modifying ros_collect parameter to True.
 
 
 %build
-%{meson} -Dpython=%{__python3}
+%{meson} -Dpython=%{__python3} -Dcore_selinux_policy=insights_core_t
 %{meson_build}
 
 
@@ -77,14 +76,22 @@ mkdir -p %{buildroot}%{_localstatedir}/cache/insights-client/
 %post
 %systemd_post %{name}.timer
 %systemd_post %{name}-boot.service
-if [ -d %{_sysconfdir}/motd.d ]; then
-    if [ ! -e %{_sysconfdir}/motd.d/insights-client -a ! -L %{_sysconfdir}/motd.d/insights-client ]; then
-        if [ -e %{_localstatedir}/lib/insights/newest.egg ]; then
-            ln -sn /dev/null %{_sysconfdir}/motd.d/insights-client
-        else
-            ln -sn %{_sysconfdir}/insights-client/insights-client.motd %{_sysconfdir}/motd.d/insights-client
-        fi
-    fi
+
+# Remove legacy egg files from previous runtime installations
+rm -f %{_localstatedir}/lib/insights/*.egg
+rm -f %{_localstatedir}/lib/insights/*.egg.asc
+
+# Symlink the message of the day if the system has not been registered with Insights
+_SHOULD_WRITE_MOTD=1
+# MOTD directory doesn't exist for some reason; don't even try
+if [ ! -d %{_sysconfdir}/motd.d ]; then _SHOULD_WRITE_MOTD=0; fi
+# Message shouldn't be displayed if the system has ever been registered
+if [ -e %{_sysconfdir}/insights-client/.registered ]; then _SHOULD_WRITE_MOTD=0; fi
+if [ -e %{_sysconfdir}/insights-client/.unregistered ]; then _SHOULD_WRITE_MOTD=0; fi
+# Message file is already in place (as a file, or as a symlink)
+if [ -e %{_sysconfdir}/motd.d/insights-client -o -L %{_sysconfdir}/motd.d/insights-client ]; then _SHOULD_WRITE_MOTD=0; fi
+if [ "$_SHOULD_WRITE_MOTD" -eq 1 ]; then
+    ln -sn %{_sysconfdir}/insights-client/insights-client.motd %{_sysconfdir}/motd.d/insights-client
 fi
 
 if [ $1 -eq 2 ]; then
@@ -138,12 +145,9 @@ rm -rf %{buildroot}
 %files
 %config(noreplace) %{_sysconfdir}/insights-client/*.conf
 %{_sysconfdir}/insights-client/insights-client.motd
-%{_sysconfdir}/insights-client/.exp.sed
-%{_sysconfdir}/insights-client/rpm.egg*
 %{_bindir}/*
 %{_unitdir}/*
 %attr(444,root,root) %{_sysconfdir}/insights-client/*.pem
-%attr(444,root,root) %{_sysconfdir}/insights-client/redhattools.pub.gpg
 %{python3_sitelib}/insights_client/
 %{_defaultdocdir}/%{name}
 %{_presetdir}/*.preset
@@ -159,11 +163,31 @@ rm -rf %{buildroot}
 %{_mandir}/man8/*.8.gz
 %{_mandir}/man5/*.5.gz
 
-
 %files ros
 
-
 %changelog
+* Wed Jan 7 2026 Peter Koprda <pkoprda@redhat.com> - 0:3.10.3-1
+- Updates message of the day from Insights to Lightspeed
+- Resolves: RHEL-113967
+- Resolves: RHEL-122146
+
+* Wed Dec 3 2025 Peter Koprda <pkoprda@redhat.com> - 0:3.10.2-3
+- Drop setuptools requirement (CCT-357)
+
+* Mon Oct 27 2025 Matyas Horky <mhorky@redhat.com> - 0:3.10.2-2
+- Require selinux-policy >= 42.1.8 (CCT-1737)
+
+* Wed Oct 1 2025 Matyas Horky <mhorky@redhat.com> - 0:3.10.2-1
+- Depend on insights-core >= 3.6.7
+
+* Wed Aug 27 2025 Matyas Horky <mhorky@redhat.com> - 0:3.10.1-3
+- Depend on insights-core (via patch file; not yet merged upstream)
+- Resolves: RHIN-1268
+
+* Tue Jul 8 2025 Peter Koprda <pkoprda@redhat.com> - 0:3.10.1-2
+- Add dependency on insights-core-selinux
+- Resolves: RHEL-88179
+
 * Tue May 20 2025 Matyas Horky <mhorky@redhat.com> - 0:3.10.1-1
 - Update Core to 3.5.13
 - Resolves: RHEL-92658
