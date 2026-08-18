@@ -4,9 +4,9 @@
 
 Name:                   insights-client
 Summary:                Uploads Insights information to Red Hat on a periodic basis
-Version:                3.2.2
-Release:                2%{?dist}
-Source0:                https://github.com/RedHatInsights/insights-client/releases/download/v%{version}/insights-client-%{version}.tar.xz
+Version:                3.8.0
+Release:                1%{?dist}
+Source0:                https://github.com/RedHatInsights/insights-client/archive/refs/tags/v%{version}.tar.gz
 Epoch:                  0
 License:                GPLv2+
 URL:                    https://console.redhat.com/insights
@@ -23,9 +23,8 @@ Requires: pciutils
 %{?systemd_requires}
 Requires: python3-requests >= 2.6
 Requires: python3-PyYAML
-Requires: python3-magic
 Requires: python3-six
-Requires: platform-python-setuptools
+Requires: python3dist(setuptools)
 Requires: coreutils
 Requires: ((selinux-policy >= 3.14.3-126) if selinux-policy)
 
@@ -108,7 +107,6 @@ fi
 %files
 %config(noreplace) %{_sysconfdir}/insights-client/*.conf
 %{_sysconfdir}/insights-client/insights-client.motd
-%{_sysconfdir}/insights-client/.fallback.json*
 %{_sysconfdir}/insights-client/.exp.sed
 %{_sysconfdir}/insights-client/rpm.egg*
 %{_bindir}/*
@@ -125,7 +123,6 @@ fi
 %{_sysconfdir}/logrotate.d/insights-client
 %{_tmpfilesdir}/insights-client.conf
 
-
 %doc
 %defattr(-, root, root)
 %{_mandir}/man8/*.8.gz
@@ -133,6 +130,11 @@ fi
 
 
 %changelog
+* Thu Jul 23 2026 Peter Koprda <pkoprda@redhat.com> - 0:3.8.0-1
+- Resolves: RHEL-123603
+- Resolves: RHEL-113972
+- Resolves: RHEL-2482
+
 * Fri Feb 02 2024 Pino Toscano <ptoscano@redhat.com> - 0:3.2.2-2
 - Require subscription-manager, so CERT auth works by default (RHEL-22107)
 
