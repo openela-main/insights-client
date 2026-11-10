@@ -2,7 +2,7 @@
 
 Name:                   insights-client
 Summary:                Uploads Insights information to Red Hat on a periodic basis
-Version:                3.9.3
+Version:                3.9.5
 Release:                1%{?dist}
 Source0:                https://github.com/RedHatInsights/insights-client/archive/refs/tags/v%{version}.tar.gz
 Epoch:                  0
@@ -22,7 +22,6 @@ Requires: pciutils
 Requires: python3-requests >= 2.6
 Requires: python3-PyYAML
 Requires: python3-magic
-Requires: python3-six
 Requires: coreutils
 Requires: ((selinux-policy >= 38.1.68-1) if selinux-policy)
 Requires: (python3-libselinux if selinux-policy)
@@ -35,9 +34,9 @@ BuildRequires: binutils
 BuildRequires: python3-devel
 BuildRequires: systemd
 BuildRequires: pam
-BuildRequires: meson
 BuildRequires: python3-pytest
 BuildRequires: systemd-rpm-macros
+BuildRequires: make
 Requires(post): policycoreutils-python-utils
 
 
@@ -60,26 +59,33 @@ Resource Optimization service upon modifying ros_collect parameter to True.
 
 
 %build
-%{meson} -Dpython=%{__python3} -Dredhat_access_insights=true -Dcore_selinux_policy=insights_core_t
-%{meson_build}
-
+sed -e "s|@PACKAGE_VERSION@|%{version}|g" \
+    -e "s|@CORE_SELINUX_POLICY@|insights_core_t|g" \
+    src/insights_client/constants.py.in > src/insights_client/constants.py
 
 %install
-%{meson_install}
-
-# Create different insights directories in /var
-mkdir -p %{buildroot}%{_localstatedir}/log/insights-client/
-mkdir -p %{buildroot}%{_localstatedir}/lib/insights/
-mkdir -p %{buildroot}%{_localstatedir}/cache/insights/
-mkdir -p %{buildroot}%{_localstatedir}/cache/insights-client/
+make install-files \
+    BUILDROOT='%{buildroot}' \
+    PYTHON3_SITELIB='%{python3_sitelib}' \
+    SYSCONFDIR='%{_sysconfdir}' \
+    UNITDIR='%{_unitdir}' \
+    PRESETDIR='%{_presetdir}' \
+    TMPFILESDIR='%{_tmpfilesdir}' \
+    MANDIR='%{_mandir}' \
+    DEFAULTDOCDIR='%{_defaultdocdir}' \
+    LOCALSTATEDIR='%{_localstatedir}' \
+    NAME='%{name}'
 
 %post
 %systemd_post %{name}.timer
 %systemd_post %{name}-boot.service
 
+%tmpfiles_create insights-client.conf
+
 # Remove legacy egg files from previous runtime installations
 rm -f %{_localstatedir}/lib/insights/*.egg
 rm -f %{_localstatedir}/lib/insights/*.egg.asc
+rm -f %{_sysconfdir}/insights-client/.*.etag
 
 # Symlink the message of the day if the system has not been registered with Insights
 _SHOULD_WRITE_MOTD=1
@@ -152,10 +158,10 @@ rm -rf %{buildroot}
 %{python3_sitelib}/insights_client/
 %{_defaultdocdir}/%{name}
 %{_presetdir}/*.preset
-%attr(700,root,root) %dir %{_localstatedir}/log/insights-client/
-%attr(700,root,root) %dir %{_localstatedir}/cache/insights-client/
-%attr(750,root,root) %dir %{_localstatedir}/cache/insights/
-%attr(750,root,root) %dir %{_localstatedir}/lib/insights/
+%ghost %attr(700,root,root) %dir %{_localstatedir}/log/insights-client/
+%ghost %attr(700,root,root) %dir %{_localstatedir}/cache/insights-client/
+%ghost %attr(750,root,root) %dir %{_localstatedir}/cache/insights/
+%ghost %attr(750,root,root) %dir %{_localstatedir}/lib/insights/
 %{_sysconfdir}/logrotate.d/insights-client
 %{_tmpfilesdir}/insights-client.conf
 
@@ -167,6 +173,23 @@ rm -rf %{buildroot}
 %files ros
 
 %changelog
+* Tue Aug 4 2026 Peter Koprda <pkoprda@redhat.com> - 0:3.9.5-1
+- Resolves: RHEL-135034
+
+* Tue Apr 7 2026 Peter Koprda <pkoprda@redhat.com> - 0:3.9.4-3
+- Fix incorrect Jira reference in changelog
+- Resolves: RHEL-144924
+
+* Thu Apr 2 2026 Peter Schrimpel <pschrimp@redhat.com> - 0:3.9.4-2
+- Exclude .etag files from RPM
+- Resolves: RHEL-144924
+
+* Thu Mar 26 2026 Peter Schrimpel <pschrimp@redhat.com> - 0:3.9.4-1
+- Switch Meson build system for Makefile
+- Remove six dependency
+- Resolves: RHEL-143991
+- Resolves: RHEL-147444
+
 * Fri Jan 9 2026 Peter Koprda <pkoprda@redhat.com> - 0:3.9.3-1
 - Resolves: RHEL-2472
 - Resolves: RHEL-113973
